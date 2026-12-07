@@ -19,6 +19,7 @@ public class CourseEntryUnit : IGameSerializeBase<CourseEntryUnit>
     public const int MAX_PASSCODE_LEN = 32;
     public string? PassCode { get; set; }
     public byte[] Data = new byte[3];
+    public byte[]? PassCodeRaw { get; set; }
 
     public void CopyTo(CourseEntryUnit dest)
     {
@@ -35,7 +36,7 @@ public class CourseEntryUnit : IGameSerializeBase<CourseEntryUnit>
         sw.WriteInt32(Date);
         sw.WriteInt32(CarCode.Code);
         sw.WriteInt32(CarCode.TableId);
-        sw.WriteStringFix(PassCode ?? string.Empty, MAX_PASSCODE_LEN);
+        PassCodeField.Write(ref sw, PassCode, PassCodeRaw);
     }
 
     public void Unpack(GT4Save save, ref SpanReader sr)
@@ -43,7 +44,8 @@ public class CourseEntryUnit : IGameSerializeBase<CourseEntryUnit>
         RaceTime = sr.ReadInt32();
         Date = sr.ReadInt32();
         CarCode = new DbCode(sr.ReadInt32(), sr.ReadInt32());
-        PassCode = sr.ReadFixedString(MAX_PASSCODE_LEN);
+        PassCodeRaw = PassCodeField.Read(ref sr);
+        PassCode = PassCodeField.Text(PassCodeRaw);
     }
 
 

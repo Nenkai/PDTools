@@ -17,6 +17,11 @@ public class Calendar : IGameSerializeBase<Calendar>
     public IDayEvent[] Events { get; set; } = new IDayEvent[MAX_EVENTS];
     public DateTime Date { get; set; }
 
+    // The packed day as read from the save. PDIDATETIME.DateTimeToDay is not the exact inverse of DayToDateTime
+    // (for years such as 2005 it counts one leap day fewer), so re-encoding an unchanged date moved it back one day
+    // at every save. An unchanged date is written back as it was read.
+    public int? DateRaw { get; set; }
+
     public void CopyTo(Calendar dest)
     {
         dest.Days = Days;
@@ -28,6 +33,7 @@ public class Calendar : IGameSerializeBase<Calendar>
         }
 
         dest.Date = Date;
+        dest.DateRaw = DateRaw;
     }
 
     public void Pack(GT4Save save, ref SpanWriter sw)
@@ -42,9 +48,22 @@ public class Calendar : IGameSerializeBase<Calendar>
 
         }
 
-        sw.WriteInt32(PDIDATETIME.DateTimeToDay(Date));
+        if (DateRaw is int raw && PDIDATETIME.DayToDateTime(raw) == Date)
+            sw.WriteInt32(raw);
+        else
+            sw.WriteInt32(DateToDayExact(Date));
 
         sw.Align(GT4Save.ALIGNMENT);
+    }
+
+    // A packed day that DayToDateTime reads back as `date` (DateTimeToDay can be one day short).
+    public static int DateToDayExact(DateTime date)
+    {
+        int value = PDIDATETIME.DateTimeToDay(date);
+        for (int delta = -2; delta <= 2; delta++)
+            if (PDIDATETIME.DayToDateTime(value + delta) == date.Date)
+                return value + delta;
+        return value;
     }
 
     public static DateTime GetOriginDate()
@@ -107,7 +126,8 @@ public class Calendar : IGameSerializeBase<Calendar>
             Events[i] = @event;
         }
 
-        Date = PDIDATETIME.DayToDateTime(sr.ReadInt32());
+        DateRaw = sr.ReadInt32();
+        Date = PDIDATETIME.DayToDateTime(DateRaw.Value);
 
         if (Date < GetOriginDate())
             Date = GetOriginDate(); // Reset to origin

@@ -19,6 +19,7 @@ public class LicenseEntryUnit : IGameSerializeBase<LicenseEntryUnit>
     public const int MAX_PASSCODE_LEN = 32;
     public string PassCode { get; set; } = string.Empty;
     public byte[] Data = new byte[3];
+    public byte[]? PassCodeRaw { get; set; }
 
     public void CopyTo(LicenseEntryUnit dest)
     {
@@ -26,6 +27,7 @@ public class LicenseEntryUnit : IGameSerializeBase<LicenseEntryUnit>
         dest.Date = Date;
         dest.Result = Result;
         dest.PassCode = PassCode;
+        dest.PassCodeRaw = PassCodeRaw is null ? null : (byte[])PassCodeRaw.Clone();
 
         Array.Copy(Data, dest.Data, Data.Length);
     }
@@ -35,8 +37,8 @@ public class LicenseEntryUnit : IGameSerializeBase<LicenseEntryUnit>
         sw.WriteInt32(RaceTime);
         sw.WriteInt32(Date);
         sw.WriteByte((byte)Result);
-        sw.WriteStringFix(PassCode, MAX_PASSCODE_LEN);
-        sw.Position += 3;
+        PassCodeField.Write(ref sw, PassCode, PassCodeRaw);
+        sw.WriteBytes(Data); // the 3 bytes after the passcode, as read
     }
 
     public void Unpack(GT4Save save, ref SpanReader sr)
@@ -44,8 +46,9 @@ public class LicenseEntryUnit : IGameSerializeBase<LicenseEntryUnit>
         RaceTime = sr.ReadInt32();
         Date = sr.ReadInt32();
         Result = (Result)sr.ReadByte();
-        PassCode = sr.ReadFixedString(MAX_PASSCODE_LEN);
-        sr.Position += 3;
+        PassCodeRaw = PassCodeField.Read(ref sr);
+        PassCode = PassCodeField.Text(PassCodeRaw);
+        Data = sr.ReadBytes(3);
     }
 
 
